@@ -44,9 +44,12 @@ mentioned below are constants at the top of [notam.php](notam.php).
 ```
 
 `items` holds the geojson features of all FAA result pages, merged into one
-list. The pagination fields keep the shape of the old FAA API: `pageNum` and
-`totalPages` are always 1, `pageSize` and `totalCount` are the number of
-items.
+list. The features are passed on as received, except that three fields of
+`properties.coreNOTAMData.notam` are renamed to the names of the old FAA API,
+which the app expects: `affectedFir` → `affectedFIR`, `minimumFl` →
+`minimumFL`, `maximumFl` → `maximumFL`. The pagination fields keep the shape
+of the old FAA API: `pageNum` and `totalPages` are always 1, `pageSize` and
+`totalCount` are the number of items.
 
 The header `X-Cache-Status` is `hit` (served from the cache), `miss` (just
 fetched from the FAA) or `stale` (the FAA failed, so an older cached response
@@ -156,7 +159,8 @@ There is no test suite; testing is done with curl.
 
 - Response ordering is nondeterministic between identical requests.
 - Field names differ from the old FAA API: `affectedFir`, `minimumFl`,
-  `maximumFl` (old: `affectedFIR`, `minimumFL`, `maximumFL`); both `location`
+  `maximumFl` (old: `affectedFIR`, `minimumFL`, `maximumFL`; notam.php
+  restores the old names, see "Response" above); both `location`
   and `icaoLocation` exist.
 - `classification` ∈ {INTL, MIL, DOM, FDC, …}; `series` is present;
   `schedule` only when the NOTAM has a D) item.

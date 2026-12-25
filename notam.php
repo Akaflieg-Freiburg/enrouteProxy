@@ -65,6 +65,13 @@ const TOKEN_HTTP_TIMEOUT_SECONDS = 10;
 const DEFAULT_TOKEN_LIFETIME_SECONDS = 1799;
 // Cache key of the global cooldown row (see GLOBAL_COOLDOWN_MAX_SECONDS).
 const GLOBAL_FAIL_KEY = 'nfail_global';
+// NOTAM fields that the NMS API spells differently from the old FAA API, as
+// NMS name => old name. Clients get the old names only, see renameNotamKeys().
+const RENAMED_NOTAM_KEYS = [
+    'affectedFir' => 'affectedFIR',
+    'minimumFl'   => 'minimumFL',
+    'maximumFl'   => 'maximumFL',
+];
 
 /** Error from the FAA API (network, HTTP status, malformed response). */
 class FaaApiException extends RuntimeException
@@ -617,6 +624,30 @@ function extractPageItems(array $data, int $pageNum): array
 }
 
 /**
+ * Renames the fields listed in RENAMED_NOTAM_KEYS in each geojson feature to
+ * the names of the old FAA API, which Enroute Flight Navigation expects.
+ */
+function renameNotamKeys(array $items): array
+{
+    foreach ($items as &$item) {
+        if (!is_array($item['properties']['coreNOTAMData']['notam'] ?? null)) {
+            continue;
+        }
+        $notam = &$item['properties']['coreNOTAMData']['notam'];
+        foreach (RENAMED_NOTAM_KEYS as $nmsKey => $oldKey) {
+            if (array_key_exists($nmsKey, $notam)) {
+                // If the FAA ever sends the old name as well, that one wins.
+                $notam[$oldKey] ??= $notam[$nmsKey];
+                unset($notam[$nmsKey]);
+            }
+        }
+        unset($notam); // break the reference before the next iteration
+    }
+    unset($item);
+    return $items;
+}
+
+/**
  * Fetches all pages of the FAA response and merges them into one JSON string.
  * Throws FaaApiException on any error, including incomplete results.
  */
@@ -682,7 +713,7 @@ function getNotamsFromFaa(string $url, string $token): string
         'pageNum' => 1, // Since we're combining all pages, set the current page to 1
         'totalCount' => $itemCount,
         'totalPages' => 1, // Since all data is combined into one response, totalPages is 1
-        'items' => $allItems
+        'items' => renameNotamKeys($allItems)
     ];
     $json = json_encode($finalResponse, JSON_INVALID_UTF8_SUBSTITUTE);
     if ($json === false) {
